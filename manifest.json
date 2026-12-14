@@ -1,0 +1,29 @@
+{
+  "id": "./",
+  "name": "לראות את קדושת העולם",
+  "short_name": "קדושת העולם",
+  "description": "תזכורות יומיות של טבע, שלווה וויואלדי",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "dir": "rtl",
+  "lang": "he",
+  "theme_color": "#1e2f26",
+  "background_color": "#1b3128",
+  "categories": ["lifestyle", "health", "wellness"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
