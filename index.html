@@ -1,43 +1,1430 @@
-const CACHE_NAME = 'kedusha-v2';
-const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1e2f26" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>לראות את קדושת העולם</title>
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
-  );
-  self.skipWaiting();
-});
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Heebo:wght@300;400;500;700&display=swap" rel="stylesheet" />
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
-});
+  <style>
+    :root {
+      --bg-fallback: linear-gradient(135deg, #1b3128 0%, #2c4c3e 45%, #4b6b53 100%);
+      --card-bg: rgba(18, 29, 24, 0.56);
+      --card-border: rgba(255, 255, 255, 0.18);
+      --text-main: #f5f7f2;
+      --text-muted: rgba(240, 245, 236, 0.78);
+      --accent: #a7d7b8;
+      --accent-strong: #6fbf8d;
+      --accent-dark: #15261e;
+      --warn: #f2c97d;
+      --danger: #e89288;
+      --chip-bg: rgba(255, 255, 255, 0.1);
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      --scrim: radial-gradient(circle at center, rgba(12, 22, 17, 0.25) 0%, rgba(10, 18, 14, 0.68) 100%);
+    }
 
-self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
-  const url = new URL(event.request.url);
+    body.night-mode {
+      --card-bg: rgba(9, 14, 22, 0.74);
+      --card-border: rgba(173, 198, 224, 0.16);
+      --text-main: #e8eef5;
+      --text-muted: rgba(203, 217, 232, 0.72);
+      --accent: #8eb8d9;
+      --accent-strong: #5a94c2;
+      --accent-dark: #0a121c;
+      --scrim: radial-gradient(circle at center, rgba(6, 10, 18, 0.55) 0%, rgba(4, 7, 14, 0.88) 100%);
+    }
 
-  if (url.origin === location.origin) {
-    // Stale-while-revalidate: נותן מהר מהמטמון וגם מעדכן ברקע אם העלית גרסה חדשה
-    event.respondWith(
-      caches.open(CACHE_NAME).then((cache) =>
-        cache.match(event.request, { ignoreSearch: true }).then((cached) => {
-          const networkFetch = fetch(event.request)
-            .then((response) => {
-              if (response && response.ok) {
-                cache.put(event.request, response.clone());
-              }
-              return response;
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      font-family: 'Heebo', system-ui, -apple-system, sans-serif;
+      color: var(--text-main);
+      background: var(--bg-fallback);
+      overflow-x: hidden;
+    }
+
+    /* Background layers for smooth crossfade */
+    .bg-layer {
+      position: fixed;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      transition: opacity 1.8s ease-in-out, filter 1.2s ease;
+      z-index: 0;
+      opacity: 0;
+      transform: scale(1.02);
+    }
+
+    .bg-layer.visible {
+      opacity: 1;
+    }
+
+    body.night-mode .bg-layer {
+      filter: brightness(0.45) saturate(0.75);
+    }
+
+    .bg-scrim {
+      position: fixed;
+      inset: 0;
+      background: var(--scrim);
+      z-index: 1;
+      transition: background 1.2s ease;
+      pointer-events: none;
+    }
+
+    /* Main Container */
+    .app-shell {
+      position: relative;
+      z-index: 2;
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 24px 16px 80px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .glass-card {
+      background: var(--card-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--card-border);
+      border-radius: 24px;
+      padding: 22px;
+      box-shadow: var(--shadow);
+      transition: background 0.8s ease, border-color 0.8s ease;
+    }
+
+    /* Header */
+    .hero {
+      text-align: center;
+      padding: 28px 20px;
+    }
+
+    .status-badges {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      background: var(--chip-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+    }
+
+    .badge.night {
+      background: rgba(90, 148, 194, 0.22);
+      border-color: rgba(142, 184, 217, 0.4);
+      color: #cfe6fa;
+    }
+
+    .badge.muted {
+      background: rgba(242, 201, 125, 0.22);
+      border-color: rgba(242, 201, 125, 0.45);
+      color: #fde4b4;
+    }
+
+    .hero-title {
+      font-family: 'Frank Ruhl Libre', serif;
+      font-size: clamp(2rem, 5vw, 3.1rem);
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      margin-bottom: 18px;
+      text-shadow: 0 4px 20px rgba(0,0,0,0.35);
+    }
+
+    .next-reminder-box {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      background: rgba(0, 0, 0, 0.22);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 12px 24px;
+      margin-bottom: 18px;
+    }
+
+    .next-label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .next-countdown {
+      font-size: 1.55rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    /* Buttons */
+    .btn {
+      appearance: none;
+      border: 1px solid var(--card-border);
+      background: var(--chip-bg);
+      color: var(--text-main);
+      padding: 10px 18px;
+      border-radius: 14px;
+      font-family: inherit;
+      font-size: 0.94rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-dark);
+      border-color: transparent;
+      font-weight: 700;
+    }
+
+    .btn-primary:hover {
+      background: #bce6cb;
+    }
+
+    .btn-warn {
+      background: rgba(242, 201, 125, 0.2);
+      border-color: rgba(242, 201, 125, 0.45);
+      color: #fde4b4;
+    }
+
+    .btn-sm {
+      padding: 7px 13px;
+      font-size: 0.85rem;
+      border-radius: 11px;
+    }
+
+    /* Section Headings */
+    .section-title {
+      font-size: 1.12rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .section-hint {
+      font-size: 0.84rem;
+      font-weight: 300;
+      color: var(--text-muted);
+    }
+
+    /* Grid & Inputs */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .field label {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .field-value {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    input[type="time"],
+    input[type="number"] {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 1rem;
+      outline: none;
+      width: 100%;
+    }
+
+    input[type="time"]:focus,
+    input[type="number"]:focus {
+      border-color: var(--accent);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 6px;
+    }
+
+    /* Toggle Switch */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      background: rgba(0, 0, 0, 0.18);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+    }
+
+    .toggle-row span {
+      font-size: 0.94rem;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: rgba(255, 255, 255, 0.2);
+      transition: .3s;
+      border-radius: 26px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .3s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: var(--accent-strong);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(22px);
+    }
+
+    /* Schedule Chips */
+    .schedule-summary {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .schedule-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .time-chip {
+      padding: 7px 12px;
+      border-radius: 12px;
+      font-size: 0.92rem;
+      font-variant-numeric: tabular-nums;
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--card-border);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .time-chip.passed {
+      opacity: 0.5;
+      text-decoration: line-through;
+    }
+
+    .time-chip.next {
+      border-color: var(--accent);
+      background: rgba(167, 215, 184, 0.18);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .time-chip.night-blocked {
+      opacity: 0.42;
+      border-style: dashed;
+    }
+
+    /* Mute controls */
+    .mute-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .custom-mute-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      max-width: 300px;
+    }
+
+    /* Attribution Footer */
+    .photo-credit {
+      position: fixed;
+      bottom: 12px;
+      left: 14px;
+      z-index: 3;
+      font-size: 0.74rem;
+      color: rgba(255, 255, 255, 0.72);
+      background: rgba(0, 0, 0, 0.42);
+      backdrop-filter: blur(8px);
+      padding: 5px 11px;
+      border-radius: 999px;
+      max-width: calc(100vw - 28px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .photo-credit a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    /* 40-Second Reminder Fullscreen Overlay (NO SNOOZE!) */
+    .reminder-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      background: rgba(9, 17, 13, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      animation: fadeInOverlay 0.8s ease forwards;
+    }
+
+    .reminder-overlay.active {
+      display: flex;
+    }
+
+    @keyframes fadeInOverlay {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .reminder-halo {
+      position: relative;
+      width: 190px;
+      height: 190px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 26px;
+    }
+
+    .reminder-halo svg {
+      position: absolute;
+      inset: 0;
+      transform: rotate(-90deg);
+    }
+
+    .ring-bg {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.14);
+      stroke-width: 6;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 6;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.25s linear;
+    }
+
+    .breathing-circle {
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(167, 215, 184, 0.32), rgba(167, 215, 184, 0.05));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      animation: breathe 8s ease-in-out infinite;
+    }
+
+    @keyframes breathe {
+      0%, 100% { transform: scale(0.92); }
+      50% { transform: scale(1.05); }
+    }
+
+    .countdown-num {
+      font-size: 2.6rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-main);
+    }
+
+    .countdown-sec {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .reminder-phrase {
+      font-family: 'Frank Ruhl Libre', serif;
+      font-size: clamp(2.2rem, 6vw, 3.6rem);
+      font-weight: 700;
+      margin-bottom: 12px;
+      color: #ffffff;
+      text-shadow: 0 4px 25px rgba(0, 0, 0, 0.45);
+    }
+
+    .reminder-track-info {
+      font-size: 0.98rem;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .reminder-credit {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 26px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <!-- Crossfading Nature Background Layers -->
+  <div id="bgA" class="bg-layer"></div>
+  <div id="bgB" class="bg-layer"></div>
+  <div class="bg-scrim"></div>
+
+  <main class="app-shell">
+    <!-- Hero Card -->
+    <section class="glass-card hero">
+      <div class="status-badges">
+        <span id="statusBadge" class="badge">🌿 מצב יום פעיל</span>
+        <span id="muteBadge" class="badge muted hidden">🔕 מושתק</span>
+        <span id="audioReadyBadge" class="badge">🎵 לחץ להפעלת שמע</span>
+      </div>
+
+      <h1 class="hero-title">לראות את קדושת העולם</h1>
+
+      <div class="next-reminder-box">
+        <span class="next-label" id="nextLabel">התזכורת הבאה</span>
+        <span class="next-countdown" id="nextCountdown">--:--:--</span>
+      </div>
+
+      <div class="hero-actions">
+        <button id="unlockBtn" class="btn btn-primary">🔊 הפעל שמע והתראות</button>
+        <button id="testBtn" class="btn">✨ תזכורת ניסיון (40 שנ׳)</button>
+        <button id="newBgBtn" class="btn">🏞️ תמונת טבע חדשה</button>
+      </div>
+    </section>
+
+    <!-- Schedule & Night Mode Card -->
+    <section class="glass-card">
+      <div class="section-title">
+        <span>🕰️ תדירות, שעות פעילות ומצב לילה</span>
+        <span class="section-hint">חלוקה שווה לאורך היום</span>
+      </div>
+
+      <div class="settings-grid" style="margin-bottom: 16px;">
+        <div class="field">
+          <label for="countRange">
+            <span>כמות תזכורות ביום</span>
+            <span class="field-value" id="countLabel">8 תזכורות</span>
+          </label>
+          <input id="countRange" type="range" min="1" max="24" value="8" />
+        </div>
+
+        <div class="field">
+          <label for="startTime">שעת התחלת תזכורות</label>
+          <input id="startTime" type="time" value="07:00" />
+        </div>
+
+        <div class="field">
+          <label for="endTime">שעת סיום תזכורות</label>
+          <input id="endTime" type="time" value="19:00" />
+        </div>
+      </div>
+
+      <div class="toggle-row" style="margin-bottom: 12px;">
+        <span>🌙 מצב לילה אוטומטי מחוץ לשעות התזכורות</span>
+        <label class="switch">
+          <input id="nightAuto" type="checkbox" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div id="customNightFields" class="settings-grid hidden" style="margin-bottom: 12px;">
+        <div class="field">
+          <label for="nightStart">תחילת מצב לילה</label>
+          <input id="nightStart" type="time" value="21:00" />
+        </div>
+        <div class="field">
+          <label for="nightEnd">סיום מצב לילה</label>
+          <input id="nightEnd" type="time" value="07:00" />
+        </div>
+      </div>
+
+      <div style="margin-top: 14px;">
+        <div class="schedule-summary" id="scheduleSummary"></div>
+        <div class="schedule-chips" id="scheduleChips"></div>
+      </div>
+    </section>
+
+    <!-- Temporary Mute Card -->
+    <section class="glass-card">
+      <div class="section-title">
+        <span>🔕 השתקה זמנית</span>
+        <span class="section-hint" id="muteStatusText">פעיל כרגיל</span>
+      </div>
+
+      <div class="mute-presets">
+        <button class="btn btn-sm mute-preset" data-mins="15">15 דקות</button>
+        <button class="btn btn-sm mute-preset" data-mins="30">30 דקות</button>
+        <button class="btn btn-sm mute-preset" data-mins="60">שעה</button>
+        <button class="btn btn-sm mute-preset" data-mins="120">שעתיים</button>
+        <button class="btn btn-sm mute-preset" data-mins="240">4 שעות</button>
+        <button id="unmuteBtn" class="btn btn-sm btn-warn hidden">🔊 בטל השתקה</button>
+      </div>
+
+      <div class="custom-mute-row">
+        <input id="customMuteMins" type="number" min="1" max="1440" placeholder="דקות מותאמות..." />
+        <button id="customMuteBtn" class="btn btn-sm">השתק</button>
+      </div>
+    </section>
+
+    <!-- Sound & Vibration Settings Card -->
+    <section class="glass-card">
+      <div class="section-title">
+        <span>🎻 צליל התזכורת — ויואלדי (ארבע העונות)</span>
+        <span class="section-hint">קטע אקראי ל־40 שניות</span>
+      </div>
+
+      <div class="settings-grid" style="margin-bottom: 14px;">
+        <div class="field">
+          <label for="volumeRange">
+            <span>עוצמת צליל</span>
+            <span class="field-value" id="volumeLabel">75%</span>
+          </label>
+          <input id="volumeRange" type="range" min="0" max="100" value="75" />
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <div class="toggle-row">
+          <span>📳 רטט בלבד (ללא מוזיקה)</span>
+          <label class="switch">
+            <input id="vibrateOnly" type="checkbox" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <span>☀️ שמור מסך ער למניעת השהיית הדפדפן</span>
+          <label class="switch">
+            <input id="wakeLockToggle" type="checkbox" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="photoCredit" class="photo-credit hidden"></div>
+
+  <!-- 40-Second Reminder Overlay (Strictly NO Snooze) -->
+  <div id="reminderOverlay" class="reminder-overlay" role="dialog" aria-modal="true">
+    <div class="reminder-halo">
+      <svg width="190" height="190" viewBox="0 0 190 190">
+        <circle class="ring-bg" cx="95" cy="95" r="86" />
+        <circle id="ringProgress" class="ring-progress" cx="95" cy="95" r="86"
+          stroke-dasharray="540.35" stroke-dashoffset="0" />
+      </svg>
+      <div class="breathing-circle">
+        <div id="overlaySeconds" class="countdown-num">40</div>
+        <div class="countdown-sec">שניות</div>
+      </div>
+    </div>
+
+    <h2 class="reminder-phrase">לראות את קדושת העולם</h2>
+    <div id="overlayTrackInfo" class="reminder-track-info"></div>
+    <div class="reminder-credit">
+      אנטוניו ויואלדי — ארבע העונות | ביצוע: John Harrison &amp; WSU Chamber Players (CC BY-SA 3.0)
+    </div>
+
+    <button id="dismissBtn" class="btn">סיום</button>
+  </div>
+
+  <script>
+    (() => {
+      const REMINDER_DURATION_SEC = 40;
+      const RING_CIRCUMFERENCE = 2 * Math.PI * 86;
+
+      // Vivaldi Four Seasons - Free CC BY-SA 3.0 recording (Archive.org MP3 + Wikimedia Commons fallback)
+      const VIVALDI_TRACKS = [
+        {
+          title: 'האביב — פרק ראשון (Allegro)',
+          mp3: 'https://archive.org/download/The_Four_Seasons_Vivaldi-10361/John_Harrison_with_the_Wichita_State_University_Chamber_Players_-_01_-_Spring_Mvt_1_Allegro.mp3',
+          ogg: 'https://commons.wikimedia.org/wiki/Special:FilePath/Vivaldi_-_Four_Seasons_1_Spring_mvt_1_Allegro_-_John_Harrison_violin.oga'
+        },
+        {
+          title: 'האביב — פרק שני (Largo)',
+          mp3: 'https://archive.org/download/The_Four_Seasons_Vivaldi-10361/John_Harrison_with_the_Wichita_State_University_Chamber_Players_-_02_-_Spring_Mvt_2_Largo.mp3',
+          ogg: 'https://commons.wikimedia.org/wiki/Special:FilePath/Vivaldi_-_Four_Seasons_1_Spring_mvt_2_Largo_-_John_Harrison_violin.oga'
+        },
+        {
+          title: 'האביב — פרק שלישי (Allegro pastorale)',
+          mp3: 'https://archive.org/download/The_Four_Seasons_Vivaldi-10361/John_Harrison_with_the_Wichita_State_University_Chamber_Players_-_03_-_Spring_Mvt_3_Allegro_pastorale.mp3',
+          ogg: 'https://commons.wikimedia.org/wiki/Special:FilePath/Vivaldi_-_Four_Seasons_1_Spring_mvt_3_Allegro_-_John_Harrison_violin.oga'
+        },
+        {
+          title: 'הקיץ — פרק ראשון (Allegro non molto)',
+          mp3: 'https://archive.org/download/The_Four_Seasons_Vivaldi-10361/John_Harrison_with_the_Wichita_State_University_Chamber_Players_-_04_-_Summer_Mvt_1_Allegro_non_molto.mp3',
+          ogg: 'https://commons.wikimedia.org/wiki/Special:FilePath/Vivaldi_-_Four_Seasons_2_Summer_mvt_1_Allegro_non_molto_-_John_Harrison_violin.oga'
+        },
+        {
+          title: 'הקיץ — פרק שני (Adagio)',
+          mp3: 'https://archive.org/download/The_Four_Seasons_Vivaldi-10361/John_Harrison_with_the_Wichita_State_University_Chamber_Players_-_05_-_Summer_Mvt_2_Adagio.mp3',
+          ogg: 'https://commons.wikimedia.org/wiki/Special:FilePath/Vivaldi_-_Four_Seasons_2_Summer_mvt_2_Adagio_-_John_Harrison_violin.oga'
+        },
+        {
+          title: 'הקיץ — פרק שלישי (Presto)',
+          mp3: 'https://archive.org/download/The_Four_Seasons_Vivaldi-10361/John_Harrison_with_the_Wichita_State_University_Chamber_Players_-_06_-_Summer_Mvt_3_Presto.mp3',
+          ogg: 'https://commons.wikimedia.org/wiki/Special:FilePath/Vivaldi_-_Four_Seasons_2_Summer_mvt_3_Presto_-_John_Harrison_violin.oga'
+        },
+        {
+          title: 'הסתיו — פרק ראשון (Allegro)',
+          mp3: 'https://archive.org/download/The_Four_Seasons_Vivaldi-10361/John_Harrison_with_the_Wichita_State_University_Chamber_Players_-_07_-_Autumn_Mvt_1_Allegro.mp3',
+          ogg: 'https://commons.wikimedia.org/wiki/Special:FilePath/Vivaldi_-_Four_Seasons_3_Autumn_mvt_1_Allegro_-_John_Harrison_violin.oga'
+        },
+        {
+          title: 'הסתיו — פרק שני (Adagio molto)',
+          mp3: 'https://archive.org/download/The_Four_Seasons_Vivaldi-10361/John_Harrison_with_the_Wichita_State_University_Chamber_Players_-_08_-_Autumn_Mvt_2_Adagio_molto.mp3',
+          ogg: 'https://commons.wikimedia.org/wiki/Special:FilePath/Vivaldi_-_Four_Seasons_3_Autumn_mvt_2_Adagio_molto_-_John_Harrison_violin.oga'
+        },
+        {
+          title: 'הסתיו — פרק שלישי (Allegro)',
+          mp3: 'https://archive.org/download/The_Four_Seasons_Vivaldi-10361/John_Harrison_with_the_Wichita_State_University_Chamber_Players_-_09_-_Autumn_Mvt_3_Allegro.mp3',
+          ogg: 'https://commons.wikimedia.org/wiki/Special:FilePath/Vivaldi_-_Four_Seasons_3_Autumn_mvt_3_Allegro_-_John_Harrison_violin.oga'
+        },
+        {
+          title: 'החורף — פרק ראשון (Allegro non molto)',
+          mp3: 'https://archive.org/download/The_Four_Seasons_Vivaldi-10361/John_Harrison_with_the_Wichita_State_University_Chamber_Players_-_10_-_Winter_Mvt_1_Allegro_non_molto.mp3',
+          ogg: 'https://commons.wikimedia.org/wiki/Special:FilePath/Vivaldi_-_Four_Seasons_4_Winter_mvt_1_Allegro_non_molto_-_John_Harrison_violin.oga'
+        },
+        {
+          title: 'החורף — פרק שני (Largo)',
+          mp3: 'https://archive.org/download/The_Four_Seasons_Vivaldi-10361/John_Harrison_with_the_Wichita_State_University_Chamber_Players_-_11_-_Winter_Mvt_2_Largo.mp3',
+          ogg: 'https://commons.wikimedia.org/wiki/Special:FilePath/11_-_Vivaldi_Winter_mvt_2_Largo_-_John_Harrison_violin.ogg'
+        },
+        {
+          title: 'החורף — פרק שלישי (Allegro)',
+          mp3: 'https://archive.org/download/The_Four_Seasons_Vivaldi-10361/John_Harrison_with_the_Wichita_State_University_Chamber_Players_-_12_-_Winter_Mvt_3_Allegro.mp3',
+          ogg: 'https://commons.wikimedia.org/wiki/Special:FilePath/12_-_Vivaldi_Winter_mvt_3_Allegro_-_John_Harrison_violin.ogg'
+        }
+      ];
+
+      // Wikimedia Commons Featured Nature Categories (High-res, CORS-friendly, no API key)
+      const NATURE_CATEGORIES = [
+        'Category:Featured_pictures_of_landscapes',
+        'Category:Featured_pictures_of_mountains',
+        'Category:Featured_pictures_of_forests',
+        'Category:Featured_pictures_of_coasts',
+        'Category:Featured_pictures_of_twilights',
+        'Category:Featured_pictures_of_nature'
+      ];
+
+      // State
+      const defaultState = {
+        count: 8,
+        startTime: '07:00',
+        endTime: '19:00',
+        nightAuto: true,
+        nightStart: '21:00',
+        nightEnd: '07:00',
+        volume: 75,
+        vibrateOnly: false,
+        muteUntil: 0
+      };
+
+      let state = loadState();
+      let naturePool = [];
+      let activeBgSlot = 'A';
+      let audioUnlocked = false;
+      let currentAudio = null;
+      let fadeInterval = null;
+      let vibrateInterval = null;
+      let overlayTimer = null;
+      let wakeLock = null;
+      let lastTriggeredKey = '';
+      let fallbackSynthInterval = null;
+
+      // DOM Elements
+      const el = {
+        bgA: document.getElementById('bgA'),
+        bgB: document.getElementById('bgB'),
+        photoCredit: document.getElementById('photoCredit'),
+        statusBadge: document.getElementById('statusBadge'),
+        muteBadge: document.getElementById('muteBadge'),
+        audioReadyBadge: document.getElementById('audioReadyBadge'),
+        nextLabel: document.getElementById('nextLabel'),
+        nextCountdown: document.getElementById('nextCountdown'),
+        unlockBtn: document.getElementById('unlockBtn'),
+        testBtn: document.getElementById('testBtn'),
+        newBgBtn: document.getElementById('newBgBtn'),
+        countRange: document.getElementById('countRange'),
+        countLabel: document.getElementById('countLabel'),
+        startTime: document.getElementById('startTime'),
+        endTime: document.getElementById('endTime'),
+        nightAuto: document.getElementById('nightAuto'),
+        customNightFields: document.getElementById('customNightFields'),
+        nightStart: document.getElementById('nightStart'),
+        nightEnd: document.getElementById('nightEnd'),
+        scheduleSummary: document.getElementById('scheduleSummary'),
+        scheduleChips: document.getElementById('scheduleChips'),
+        muteStatusText: document.getElementById('muteStatusText'),
+        unmuteBtn: document.getElementById('unmuteBtn'),
+        customMuteMins: document.getElementById('customMuteMins'),
+        customMuteBtn: document.getElementById('customMuteBtn'),
+        volumeRange: document.getElementById('volumeRange'),
+        volumeLabel: document.getElementById('volumeLabel'),
+        vibrateOnly: document.getElementById('vibrateOnly'),
+        wakeLockToggle: document.getElementById('wakeLockToggle'),
+        reminderOverlay: document.getElementById('reminderOverlay'),
+        ringProgress: document.getElementById('ringProgress'),
+        overlaySeconds: document.getElementById('overlaySeconds'),
+        overlayTrackInfo: document.getElementById('overlayTrackInfo'),
+        dismissBtn: document.getElementById('dismissBtn')
+      };
+
+      function loadState() {
+        try {
+          const saved = JSON.parse(localStorage.getItem('kedushat_haolam_v1') || '{}');
+          return { ...defaultState, ...saved };
+        } catch {
+          return { ...defaultState };
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem('kedushat_haolam_v1', JSON.stringify(state));
+        } catch {}
+      }
+
+      // Time Helpers
+      function parseMins(hhmm) {
+        const [h, m] = hhmm.split(':').map(Number);
+        return (h * 60) + m;
+      }
+
+      function formatMins(totalMins) {
+        const m = ((Math.round(totalMins) % 1440) + 1440) % 1440;
+        const hh = String(Math.floor(m / 60)).padStart(2, '0');
+        const mm = String(m % 60).padStart(2, '0');
+        return `${hh}:${mm}`;
+      }
+
+      function isTimeInRange(minOfDay, startMin, endMin) {
+        if (startMin === endMin) return false;
+        if (startMin < endMin) {
+          return minOfDay >= startMin && minOfDay < endMin;
+        }
+        // Crosses midnight (e.g. 21:00 to 07:00)
+        return minOfDay >= startMin || minOfDay < endMin;
+      }
+
+      function isCurrentlyNight(nowDate = new Date()) {
+        const minNow = nowDate.getHours() * 60 + nowDate.getMinutes();
+        if (state.nightAuto) {
+          const actStart = parseMins(state.startTime);
+          const actEnd = parseMins(state.endTime);
+          if (actStart === actEnd) return false;
+          return !isTimeInRange(minNow, actStart, actEnd);
+        } else {
+          return isTimeInRange(minNow, parseMins(state.nightStart), parseMins(state.nightEnd));
+        }
+      }
+
+      function isNightSlot(minOfDay) {
+        if (state.nightAuto) return false;
+        return isTimeInRange(minOfDay, parseMins(state.nightStart), parseMins(state.nightEnd));
+      }
+
+      function computeSchedule() {
+        const startM = parseMins(state.startTime);
+        const endM = parseMins(state.endTime);
+        let span = endM - startM;
+        if (span <= 0) span += 1440;
+
+        const count = Math.max(1, Math.min(24, Number(state.count)));
+        const interval = span / count;
+        const slots = [];
+
+        for (let i = 0; i < count; i++) {
+          const rawM = (startM + Math.round(i * interval)) % 1440;
+          slots.push({
+            minutes: rawM,
+            label: formatMins(rawM),
+            blockedByNight: isNightSlot(rawM)
+          });
+        }
+        return { slots, interval, span };
+      }
+
+      // Background Nature Image Engine (Wikimedia Commons Featured Pictures)
+      async function fetchNaturePool() {
+        const cat = NATURE_CATEGORIES[Math.floor(Math.random() * NATURE_CATEGORIES.length)];
+        const url = `https://commons.wikimedia.org/w/api.php?origin=*&action=query&generator=categorymembers&gcmtitle=${encodeURIComponent(cat)}&gcmtype=file&gcmlimit=45&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=1920&format=json`;
+        try {
+          const res = await fetch(url);
+          const data = await res.json();
+          const pages = Object.values(data?.query?.pages || {});
+          const items = pages
+            .map(p => {
+              const info = p.imageinfo?.[0];
+              if (!info?.thumburl) return null;
+              if (!/\.(jpe?g|png|webp)$/i.test(info.url || '')) return null;
+              const artistRaw = info.extmetadata?.Artist?.value || 'Wikimedia Commons';
+              const artistClean = artistRaw.replace(/<[^>]*>/g, '').trim().slice(0, 60);
+              return {
+                imgUrl: info.thumburl,
+                pageUrl: info.descriptionurl || 'https://commons.wikimedia.org',
+                title: (p.title || '').replace(/^File:/, '').replace(/\.[^.]+$/, '').slice(0, 48),
+                artist: artistClean
+              };
             })
-            .catch(() => cached || caches.match('./index.html'));
+            .filter(Boolean);
 
-          return cached || networkFetch;
-        })
-      )
-    );
-  }
-});
+          for (let i = items.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [items[i], items[j]] = [items[j], items[i]];
+          }
+          if (items.length) naturePool = items;
+        } catch (err) {
+          console.warn('Nature fetch fallback:', err);
+        }
+      }
+
+      async function setRandomNatureBackground() {
+        if (naturePool.length < 3) {
+          await fetchNaturePool();
+        }
+        const item = naturePool.pop();
+        if (!item) return;
+
+        const img = new Image();
+        img.onload = () => {
+          const incoming = activeBgSlot === 'A' ? el.bgB : el.bgA;
+          const outgoing = activeBgSlot === 'A' ? el.bgA : el.bgB;
+          incoming.style.backgroundImage = `url("${item.imgUrl}")`;
+          incoming.classList.add('visible');
+          outgoing.classList.remove('visible');
+          activeBgSlot = activeBgSlot === 'A' ? 'B' : 'A';
+
+          el.photoCredit.innerHTML = `📷 <a href="${item.pageUrl}" target="_blank" rel="noopener">${item.title}</a> — ${item.artist}`;
+          el.photoCredit.classList.remove('hidden');
+        };
+        img.src = item.imgUrl;
+      }
+
+      // Audio & Vibration Engine
+      function unlockAudioAndNotifications() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            const ctx = new AudioCtx();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            gain.gain.value = 0.0001;
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.05);
+          }
+          audioUnlocked = true;
+          el.audioReadyBadge.textContent = '🎵 שמע מאושר ומוכן';
+          el.unlockBtn.textContent = '✅ שמע מופעל';
+        } catch (e) {}
+
+        if ('Notification' in window && Notification.permission === 'default') {
+          Notification.requestPermission();
+        }
+      }
+
+      function playFallbackGentleChime(targetVol) {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const notes = [329.63, 392.0, 493.88, 659.25, 493.88, 392.0];
+          let step = 0;
+
+          const playNote = () => {
+            if (!el.reminderOverlay.classList.contains('active')) return;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = notes[step % notes.length];
+            const now = ctx.currentTime;
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(Math.max(0.02, targetVol * 0.25), now + 0.3);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 2.8);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 2.9);
+            step++;
+          };
+          playNote();
+          fallbackSynthInterval = setInterval(playNote, 2400);
+        } catch {}
+      }
+
+      function startVivaldiExcerpt(track) {
+        stopPlayback();
+        const targetVol = Math.max(0, Math.min(1, state.volume / 100));
+
+        if (state.vibrateOnly) {
+          el.overlayTrackInfo.textContent = 'מצב רטט בלבד פעיל';
+          if ('vibrate' in navigator) {
+            navigator.vibrate([450, 350, 450, 1800]);
+            vibrateInterval = setInterval(() => {
+              navigator.vibrate([450, 350, 450, 1800]);
+            }, 3200);
+          }
+          return;
+        }
+
+        el.overlayTrackInfo.textContent = `מתנגן כעת: ${track.title}`;
+
+        const audio = new Audio();
+        audio.preload = 'auto';
+        audio.volume = 0;
+        let triedFallbackOgg = false;
+        let startedPlaying = false;
+
+        audio.src = track.mp3;
+        currentAudio = audio;
+
+        const beginPlayWithFade = () => {
+          if (startedPlaying) return;
+          startedPlaying = true;
+
+          const dur = isFinite(audio.duration) ? audio.duration : 150;
+          const maxStart = Math.max(0, dur - (REMINDER_DURATION_SEC + 5));
+          const randomStart = Math.random() * maxStart;
+          try {
+            audio.currentTime = randomStart;
+          } catch {}
+
+          audio.play().then(() => {
+            audioUnlocked = true;
+            el.audioReadyBadge.textContent = '🎵 שמע מאושר ומוכן';
+            let step = 0;
+            clearInterval(fadeInterval);
+            fadeInterval = setInterval(() => {
+              step++;
+              const ratio = Math.min(1, step / 20);
+              if (currentAudio) currentAudio.volume = targetVol * ratio;
+              if (ratio >= 1) clearInterval(fadeInterval);
+            }, 100);
+          }).catch(() => {
+            playFallbackGentleChime(targetVol);
+          });
+        };
+
+        audio.addEventListener('loadedmetadata', beginPlayWithFade, { once: true });
+        audio.addEventListener('error', () => {
+          if (!triedFallbackOgg) {
+            triedFallbackOgg = true;
+            audio.src = track.ogg;
+          } else {
+            playFallbackGentleChime(targetVol);
+          }
+        });
+
+        setTimeout(() => {
+          if (!startedPlaying && el.reminderOverlay.classList.contains('active')) {
+            playFallbackGentleChime(targetVol);
+          }
+        }, 5500);
+      }
+
+      function fadeOutAndStop() {
+        if (!currentAudio) {
+          stopPlayback();
+          return;
+        }
+        const startVol = currentAudio.volume;
+        let step = 0;
+        clearInterval(fadeInterval);
+        fadeInterval = setInterval(() => {
+          step++;
+          const ratio = Math.max(0, 1 - step / 20);
+          if (currentAudio) currentAudio.volume = startVol * ratio;
+          if (ratio <= 0) {
+            clearInterval(fadeInterval);
+            stopPlayback();
+          }
+        }, 120);
+      }
+
+      function stopPlayback() {
+        clearInterval(fadeInterval);
+        clearInterval(vibrateInterval);
+        clearInterval(fallbackSynthInterval);
+        if ('vibrate' in navigator) {
+          try { navigator.vibrate(0); } catch {}
+        }
+        if (currentAudio) {
+          try {
+            currentAudio.pause();
+            currentAudio.src = '';
+          } catch {}
+          currentAudio = null;
+        }
+      }
+
+      // Trigger 40-second Reminder (NO SNOOZE)
+      function triggerReminder(isTest = false) {
+        if (el.reminderOverlay.classList.contains('active')) return;
+
+        setRandomNatureBackground();
+        const track = VIVALDI_TRACKS[Math.floor(Math.random() * VIVALDI_TRACKS.length)];
+
+        if (!isTest && 'Notification' in window && Notification.permission === 'granted' && document.hidden) {
+          try {
+            new Notification('לראות את קדושת העולם', {
+              body: 'רגע של התבוננות — 40 שניות עם ויואלדי',
+              silent: true
+            });
+          } catch {}
+        }
+
+        el.reminderOverlay.classList.add('active');
+        startVivaldiExcerpt(track);
+
+        const startedAt = Date.now();
+        const totalMs = REMINDER_DURATION_SEC * 1000;
+        let fadeStarted = false;
+
+        el.ringProgress.style.strokeDashoffset = '0';
+        el.overlaySeconds.textContent = String(REMINDER_DURATION_SEC);
+
+        clearInterval(overlayTimer);
+        overlayTimer = setInterval(() => {
+          const elapsed = Date.now() - startedAt;
+          const remainingMs = Math.max(0, totalMs - elapsed);
+          const remainingSec = Math.ceil(remainingMs / 1000);
+
+          el.overlaySeconds.textContent = String(remainingSec);
+          const progress = Math.min(1, elapsed / totalMs);
+          el.ringProgress.style.strokeDashoffset = String(RING_CIRCUMFERENCE * progress);
+
+          if (!fadeStarted && remainingMs <= 2600 && remainingMs > 0) {
+            fadeStarted = true;
+            fadeOutAndStop();
+          }
+
+          if (remainingMs <= 0) {
+            closeReminder();
+          }
+        }, 150);
+      }
+
+      function closeReminder() {
+        clearInterval(overlayTimer);
+        stopPlayback();
+        el.reminderOverlay.classList.remove('active');
+      }
+
+      // Render UI & Schedule
+      function renderUI() {
+        el.countRange.value = state.count;
+        el.countLabel.textContent = state.count === 1 ? 'תזכורת אחת' : `${state.count} תזכורות`;
+        el.startTime.value = state.startTime;
+        el.endTime.value = state.endTime;
+        el.nightAuto.checked = state.nightAuto;
+        el.customNightFields.classList.toggle('hidden', state.nightAuto);
+        el.nightStart.value = state.nightStart;
+        el.nightEnd.value = state.nightEnd;
+        el.volumeRange.value = state.volume;
+        el.volumeLabel.textContent = `${state.volume}%`;
+        el.vibrateOnly.checked = state.vibrateOnly;
+
+        const now = new Date();
+        const nowMins = now.getHours() * 60 + now.getMinutes();
+        const { slots, interval } = computeSchedule();
+
+        const hrs = Math.floor(interval / 60);
+        const mins = Math.round(interval % 60);
+        const intervalTxt = hrs > 0
+          ? (mins > 0 ? `כל ${hrs} שעות ו־${mins} דקות` : `כל ${hrs} שעות`)
+          : `כל ${mins} דקות`;
+        el.scheduleSummary.textContent = `תדירות מחושבת: ${intervalTxt} (${slots.length} תזכורות בין ${state.startTime} ל־${state.endTime})`;
+
+        const activeSlots = slots.filter(s => !s.blockedByNight);
+        let nextSlot = activeSlots.find(s => s.minutes > nowMins) || activeSlots[0] || null;
+
+        el.scheduleChips.innerHTML = '';
+        slots.forEach(s => {
+          const chip = document.createElement('span');
+          chip.className = 'time-chip';
+          if (s.blockedByNight) {
+            chip.classList.add('night-blocked');
+            chip.title = 'נמצא בטווח מצב לילה';
+            chip.textContent = `🌙 ${s.label}`;
+          } else if (s.minutes <= nowMins) {
+            chip.classList.add('passed');
+            chip.textContent = `✓ ${s.label}`;
+          } else if (nextSlot && s.minutes === nextSlot.minutes) {
+            chip.classList.add('next');
+            chip.textContent = `✨ ${s.label}`;
+          } else {
+            chip.textContent = s.label;
+          }
+          el.scheduleChips.appendChild(chip);
+        });
+      }
+
+      // Main 1-second Tick
+      function tick() {
+        const now = new Date();
+        const nowMs = now.getTime();
+        const isNight = isCurrentlyNight(now);
+        const isMuted = state.muteUntil > nowMs;
+
+        document.body.classList.toggle('night-mode', isNight);
+        el.statusBadge.textContent = isNight ? '🌙 מצב לילה — זמן מנוחה' : '🌿 מצב יום פעיל';
+        el.statusBadge.classList.toggle('night', isNight);
+
+        if (isMuted) {
+          const remSec = Math.ceil((state.muteUntil - nowMs) / 1000);
+          const m = Math.floor(remSec / 60);
+          const s = remSec % 60;
+          const h = Math.floor(m / 60);
+          const mm = String(m % 60).padStart(2, '0');
+          const ss = String(s).padStart(2, '0');
+          const str = h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+          el.muteBadge.textContent = `🔕 מושתק (${str})`;
+          el.muteBadge.classList.remove('hidden');
+          el.muteStatusText.textContent = `חוזר לפעולה בעוד ${str}`;
+          el.unmuteBtn.classList.remove('hidden');
+        } else {
+          if (state.muteUntil !== 0) {
+            state.muteUntil = 0;
+            saveState();
+          }
+          el.muteBadge.classList.add('hidden');
+          el.muteStatusText.textContent = 'פעיל כרגיל';
+          el.unmuteBtn.classList.add('hidden');
+        }
+
+        const { slots } = computeSchedule();
+        const activeSlots = slots.filter(s => !s.blockedByNight);
+        const curTotalSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+
+        if (activeSlots.length === 0) {
+          el.nextLabel.textContent = 'אין תזכורות פעילות';
+          el.nextCountdown.textContent = '--:--:--';
+        } else {
+          let nextTargetSec = null;
+          let nextLabelTime = '';
+          const sorted = [...activeSlots].sort((a, b) => a.minutes - b.minutes);
+          const upcoming = sorted.find(s => s.minutes * 60 > curTotalSec);
+
+          if (upcoming) {
+            nextTargetSec = upcoming.minutes * 60 - curTotalSec;
+            nextLabelTime = upcoming.label;
+          } else {
+            nextTargetSec = (86400 - curTotalSec) + sorted[0].minutes * 60;
+            nextLabelTime = `${sorted[0].label} (מחר)`;
+          }
+
+          const ch = String(Math.floor(nextTargetSec / 3600)).padStart(2, '0');
+          const cm = String(Math.floor((nextTargetSec % 3600) / 60)).padStart(2, '0');
+          const cs = String(nextTargetSec % 60).padStart(2, '0');
+
+          el.nextLabel.textContent = isNight
+            ? `מצב לילה פעיל · התזכורת הבאה בשעה ${nextLabelTime}`
+            : `התזכורת הבאה בשעה ${nextLabelTime}`;
+          el.nextCountdown.textContent = `${ch}:${cm}:${cs}`;
+        }
+
+        const curMin = now.getHours() * 60 + now.getMinutes();
+        const dateKey = `${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}-${curMin}`;
+
+        if (!isNight && !isMuted && now.getSeconds() < 10 && lastTriggeredKey !== dateKey) {
+          const hit = activeSlots.some(s => s.minutes === curMin);
+          if (hit) {
+            lastTriggeredKey = dateKey;
+            renderUI();
+            triggerReminder(false);
+          }
+        }
+      }
+
+      // Event Listeners
+      el.unlockBtn.addEventListener('click', unlockAudioAndNotifications);
+      el.testBtn.addEventListener('click', () => {
+        unlockAudioAndNotifications();
+        triggerReminder(true);
+      });
+      el.newBgBtn.addEventListener('click', setRandomNatureBackground);
+      el.dismissBtn.addEventListener('click', closeReminder);
+
+      el.countRange.addEventListener('input', e => {
+        state.count = Number(e.target.value);
+        saveState();
+        renderUI();
+      });
+      el.startTime.addEventListener('change', e => {
+        state.startTime = e.target.value || '07:00';
+        saveState();
+        renderUI();
+      });
+      el.endTime.addEventListener('change', e => {
+        state.endTime = e.target.value || '19:00';
+        saveState();
+        renderUI();
+      });
+      el.nightAuto.addEventListener('change', e => {
+        state.nightAuto = e.target.checked;
+        saveState();
+        renderUI();
+      });
+      el.nightStart.addEventListener('change', e => {
+        state.nightStart = e.target.value || '21:00';
+        saveState();
+        renderUI();
+      });
+      el.nightEnd.addEventListener('change', e => {
+        state.nightEnd = e.target.value || '07:00';
+        saveState();
+        renderUI();
+      });
+      el.volumeRange.addEventListener('input', e => {
+        state.volume = Number(e.target.value);
+        el.volumeLabel.textContent = `${state.volume}%`;
+        if (currentAudio) currentAudio.volume = state.volume / 100;
+        saveState();
+      });
+      el.vibrateOnly.addEventListener('change', e => {
+        state.vibrateOnly = e.target.checked;
+        saveState();
+      });
+
+      document.querySelectorAll('.mute-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mins = Number(btn.dataset.mins);
+          state.muteUntil = Date.now() + mins * 60000;
+          saveState();
+          tick();
+        });
+      });
+
+      el.customMuteBtn.addEventListener('click', () => {
+        const mins = Number(el.customMuteMins.value);
+        if (mins > 0) {
+          state.muteUntil = Date.now() + mins * 60000;
+          el.customMuteMins.value = '';
+          saveState();
+          tick();
+        }
+      });
+
+      el.unmuteBtn.addEventListener('click', () => {
+        state.muteUntil = 0;
+        saveState();
+        tick();
+      });
+
+      // Optional Screen Wake Lock
+      el.wakeLockToggle.addEventListener('change', async e => {
+        if (e.target.checked && 'wakeLock' in navigator) {
+          try {
+            wakeLock = await navigator.wakeLock.request('screen');
+          } catch {
+            e.target.checked = false;
+          }
+        } else if (wakeLock) {
+          try { await wakeLock.release(); } catch {}
+          wakeLock = null;
+        }
+      });
+
+      // Init
+      renderUI();
+      setRandomNatureBackground();
+      setInterval(setRandomNatureBackground, 8 * 60 * 1000);
+      tick();
+      setInterval(tick, 1000);
+      setInterval(renderUI, 60000);
+    })();
+  </script>
+</body>
+</html>
