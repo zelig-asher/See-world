@@ -1,5 +1,5 @@
 {
   "appId": "com.kedusha.world",
   "appName": "קדושת העולם",
-  "webDir": "www"
+  "webDir": "."
 }
