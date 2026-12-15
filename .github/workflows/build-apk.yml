@@ -16,6 +16,10 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
+      - name: Prepare web assets
+        run: |
+          mkdir -p www
+          cp index.html manifest.json sw.js icon.svg www/
       - name: Install and build Capacitor Android
         run: |
           npm install
